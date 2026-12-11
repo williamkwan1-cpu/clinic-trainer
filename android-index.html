@@ -296,6 +296,7 @@ footer{margin-top:28px;color:var(--muted);font-size:.85rem;max-width:70ch}
 
 <section class="app" aria-labelledby="appHead">
   <h2 id="appHead">Your data</h2>
+  <p><button class="btn" id="checkUpd" type="button">Check for updates</button> <span id="updStatus" class="hint" role="status"></span></p>
   <p class="hint">Version <span id="appVersion"></span>. Works offline. Everything you enter is stored on this phone only.</p>
   <div class="row">
     <button class="btn" id="exportBtn">Back up progress</button>
@@ -316,7 +317,7 @@ footer{margin-top:28px;color:var(--muted);font-size:.85rem;max-width:70ch}
 </div></nav>
 
 <script>
-window.PCT_TARGET="android";window.PCT_VERSION="1.9.6 · content checked 10 Dec 2026";
+window.PCT_TARGET="android";window.PCT_VERSION="1.9.7 · content checked 10 Dec 2026";
 /* Storage layer. Keeps everything in memory and in this browser's storage; when the page runs inside
    Claude (artifact) it also syncs the signed-in viewer's own data to their private subtree
    (data/users/<id>/...) so progress and the portfolio follow them across devices. */
@@ -3609,13 +3610,14 @@ if (STUDY_NOTES["minor"]) STUDY_NOTES["minor"].sections.push(...[{"h": "What's n
 if (STUDY_NOTES["htn"]) STUDY_NOTES["htn"].sections.push(...[{"h": "What's new (updated 10 Dec 2026)", "items": ["NICE NG136 (February 2026): recommendation 1.2.11 added, offering healthy living advice to people with raised blood pressure who have not been diagnosed with hypertension.", "NICE NG136 (July 2022): clarified the options for a clinic reading of 180/120 mmHg or more without target-organ damage. Follow recommendation 1.5.1, which depends on target-organ damage.", "Dispensing alerts (MHRA, Oct–Nov 2026): lercanidipine 10 mg recall (29 Oct) for a packaging mix-up with the incorrect strength; enalapril/hydrochlorothiazide 20/12.5 mg carton misprints the strength as \"12. mg\" (12 Nov). Check the strength dispensed."]}]);
 if (STUDY_NOTES["glp"]) STUDY_NOTES["glp"].sections.push(...[{"h": "What's new (updated 10 Dec 2026)", "items": ["Tirzepatide (Mounjaro): product information updated after a lactation study (MHRA, November 2026). Very low amounts pass into breast milk and are expected to be broken down in the infant's gut. Check the current SmPC before counselling breastfeeding patients.", "Acute pancreatitis: MHRA strengthened the warnings for GLP-1 and dual GLP-1/GIP medicines (29 January 2026). Stop and seek urgent help for severe abdominal pain spreading to the back, sometimes with vomiting.", "Orforglipron (Foundayo) is newly licensed (MHRA, November 2026). Review its interactions and titration against the current SmPC before prescribing."]}]);
 if (STUDY_NOTES["mh"]) STUDY_NOTES["mh"].sections.push(...[{"h": "What's new (updated 10 Dec 2026)", "items": ["Vortioxetine (Brintellix) 5 mg parallel import (Class 2 recall, 24 November 2026): one batch was mislabelled as 10 mg. Check stock and do not use the recalled batch."]}]);
-/* ---- Content updates (v1.9.6). Checks one public file when online. Android downloads a new copy in the background
+/* ---- Content updates (v1.9.7). Checks one public file when online. Android downloads a new copy in the background
    and uses it only after you tap Update now; web reloads to the new version. Nothing about you is sent. ---- */
 const CONTENT_VERSION = "2026-12-10";
-const UPDATE_URL = "https://neon-hummingbird-fdec54.netlify.app/content-version.json";
+const UPDATE_URL = "https://williamkwan1-cpu.github.io/clinic-trainer/content-version.json";
 function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v){ try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 function lsDel(k){ try { localStorage.removeItem(k); } catch (e) {} }
+function updStatus(msg){ const s = document.getElementById("updStatus"); if (s) s.textContent = msg; }
 function updBox(html, buttons){
   if (document.getElementById("updateNotice")) return;
   const box = document.createElement("div");
@@ -3666,16 +3668,20 @@ function showAppliedNote(){
   document.body.appendChild(n);
   document.getElementById("useBuiltIn").addEventListener("click", useBuiltIn);
 }
-async function checkContentUpdate(){
+// manual = true when the person taps Check for updates: always reports a result and ignores "Later".
+async function checkContentUpdate(manual){
   try {
-    if (!navigator.onLine) return;
     const target = window.PCT_TARGET;
-    if (target !== "pwa" && target !== "android") return;
+    if (target !== "pwa" && target !== "android") { if (manual) updStatus("Updates are checked in the phone and web apps."); return; }
+    if (!navigator.onLine) { if (manual) updStatus("You're offline. Connect and try again."); return; }
+    if (manual) updStatus("Checking…");
     const r = await fetch(UPDATE_URL, { cache: "no-store" });
-    if (!r.ok) return;
+    if (!r.ok) { if (manual) updStatus("Couldn't reach the update server. Try again later."); return; }
     const j = await r.json();
-    if (!j || typeof j.contentVersion !== "string" || !(j.contentVersion > CONTENT_VERSION)) return;
-    if (lsGet("pct-dismissed-update") === j.contentVersion) return;
+    if (!j || typeof j.contentVersion !== "string") { if (manual) updStatus("Couldn't read the update information."); return; }
+    if (!(j.contentVersion > CONTENT_VERSION)) { if (manual) updStatus("You have the latest content (" + CONTENT_VERSION + ")."); return; }
+    if (!manual && lsGet("pct-dismissed-update") === j.contentVersion) return;
+    if (manual) updStatus("Update " + j.contentVersion + " is available.");
     if (target === "pwa") {
       updBox("<b>Update available (" + fesc(j.contentVersion) + ")</b>" + updChanges(j) +
         "<div style='margin-top:6px'>Tap Update now to load the new version. Your progress stays on this device.</div>",
@@ -3684,16 +3690,23 @@ async function checkContentUpdate(){
       return;
     }
     if (lsGet("pct-pending-content") !== String(j.contentVersion)) {
+      if (manual) updStatus("Downloading update " + j.contentVersion + "…");
       const ok = await fetchAndroidCopy(j);
-      if (!ok) return;
+      if (!ok) { if (manual) updStatus("The update couldn't be downloaded. Try again later."); return; }
     }
+    if (manual) updStatus("Update " + j.contentVersion + " is ready.");
     updBox("<b>Update ready (" + fesc(j.contentVersion) + ")</b>" + updChanges(j) +
       "<div style='margin-top:6px'>Tap Update now to use it. You can switch back to the built-in version at any time. Your progress stays on this device.</div>",
       [{ label: "Update now", primary: true, onClick: () => { if (applyPending()) location.replace("index.html"); } },
        { label: "Later", onClick: () => updDismiss(j) }]);
-  } catch (e) { /* offline or unreachable: stay silent */ }
+  } catch (e) { if (manual) updStatus("Couldn't check for updates. Try again later."); }
 }
-function initUpdates(){ showAppliedNote(); setTimeout(checkContentUpdate, 2500); }
+function initUpdates(){
+  showAppliedNote();
+  const btn = document.getElementById("checkUpd");
+  if (btn) btn.addEventListener("click", () => checkContentUpdate(true));
+  setTimeout(() => checkContentUpdate(false), 2500);
+}
 if (document.readyState === "complete") initUpdates(); else window.addEventListener("load", initUpdates);
 window.DAILY = (function(){
 "use strict";
