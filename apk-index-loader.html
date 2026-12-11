@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prescriber Clinic Trainer</title></head>
+<body style="margin:0;background:#eef3ee"><script>
+(function(){
+  try {
+    var v = localStorage.getItem("pct-applied-version");
+    var h = localStorage.getItem("pct-stored-html");
+    if (v && h && localStorage.getItem("pct-stored-version") === v && h.indexOf('window.PCT_TARGET="android"') >= 0) {
+      document.open(); document.write(h); document.close(); return;
+    }
+  } catch (e) {}
+  location.replace("builtin.html");
+})();
+</script></body></html>

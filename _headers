@@ -1,3 +1,7 @@
 /content-version.json
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache
+
+/android-index.html
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache

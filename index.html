@@ -316,7 +316,7 @@ footer{margin-top:28px;color:var(--muted);font-size:.85rem;max-width:70ch}
 </div></nav>
 
 <script>
-window.PCT_TARGET="pwa";window.PCT_VERSION="1.9.5 · content checked 10 Dec 2026";
+window.PCT_TARGET="pwa";window.PCT_VERSION="1.9.6 · content checked 10 Dec 2026";
 /* Storage layer. Keeps everything in memory and in this browser's storage; when the page runs inside
    Claude (artifact) it also syncs the signed-in viewer's own data to their private subtree
    (data/users/<id>/...) so progress and the portfolio follow them across devices. */
@@ -3609,42 +3609,92 @@ if (STUDY_NOTES["minor"]) STUDY_NOTES["minor"].sections.push(...[{"h": "What's n
 if (STUDY_NOTES["htn"]) STUDY_NOTES["htn"].sections.push(...[{"h": "What's new (updated 10 Dec 2026)", "items": ["NICE NG136 (February 2026): recommendation 1.2.11 added, offering healthy living advice to people with raised blood pressure who have not been diagnosed with hypertension.", "NICE NG136 (July 2022): clarified the options for a clinic reading of 180/120 mmHg or more without target-organ damage. Follow recommendation 1.5.1, which depends on target-organ damage.", "Dispensing alerts (MHRA, Oct–Nov 2026): lercanidipine 10 mg recall (29 Oct) for a packaging mix-up with the incorrect strength; enalapril/hydrochlorothiazide 20/12.5 mg carton misprints the strength as \"12. mg\" (12 Nov). Check the strength dispensed."]}]);
 if (STUDY_NOTES["glp"]) STUDY_NOTES["glp"].sections.push(...[{"h": "What's new (updated 10 Dec 2026)", "items": ["Tirzepatide (Mounjaro): product information updated after a lactation study (MHRA, November 2026). Very low amounts pass into breast milk and are expected to be broken down in the infant's gut. Check the current SmPC before counselling breastfeeding patients.", "Acute pancreatitis: MHRA strengthened the warnings for GLP-1 and dual GLP-1/GIP medicines (29 January 2026). Stop and seek urgent help for severe abdominal pain spreading to the back, sometimes with vomiting.", "Orforglipron (Foundayo) is newly licensed (MHRA, November 2026). Review its interactions and titration against the current SmPC before prescribing."]}]);
 if (STUDY_NOTES["mh"]) STUDY_NOTES["mh"].sections.push(...[{"h": "What's new (updated 10 Dec 2026)", "items": ["Vortioxetine (Brintellix) 5 mg parallel import (Class 2 recall, 24 November 2026): one batch was mislabelled as 10 mg. Check stock and do not use the recalled batch."]}]);
-/* ---- Content update check (v1.9.5): one public file, only when online; nothing about the user is sent ---- */
+/* ---- Content updates (v1.9.6). Checks one public file when online. Android downloads a new copy in the background
+   and uses it only after you tap Update now; web reloads to the new version. Nothing about you is sent. ---- */
 const CONTENT_VERSION = "2026-12-10";
 const UPDATE_URL = "https://neon-hummingbird-fdec54.netlify.app/content-version.json";
-function showUpdateNotice(j){
+function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+function lsDel(k){ try { localStorage.removeItem(k); } catch (e) {} }
+function updBox(html, buttons){
   if (document.getElementById("updateNotice")) return;
   const box = document.createElement("div");
-  box.id = "updateNotice"; box.setAttribute("role","status");
+  box.id = "updateNotice"; box.setAttribute("role", "status");
   box.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#1b3a6b;color:#fff;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.4;box-shadow:0 4px 16px rgba(0,0,0,.3)";
-  const items = Array.isArray(j.changes) ? j.changes.slice(0,6).map(c => "<li>" + fesc(c) + "</li>").join("") : "";
-  box.innerHTML = "<b>Content update available (" + fesc(j.contentVersion) + ")</b>" +
-    (items ? "<ul style='margin:6px 0 8px 18px;padding:0'>" + items + "</ul>" : "") +
-    "<div style='margin:6px 0 0'>To get it, install the newer version of the trainer. Your saved progress stays on this device.</div>" +
-    "<button id='updDismiss' style='margin-top:8px;padding:6px 12px;border-radius:8px;border:0;background:#fff;color:#1b3a6b;font-weight:700'>Dismiss</button>";
-  document.body.appendChild(box);
-  document.getElementById("updDismiss").addEventListener("click", () => {
-    try { localStorage.setItem("pct-dismissed-update", String(j.contentVersion)); } catch (e) {}
-    box.remove();
+  box.innerHTML = html + "<div class='upd-btns' style='margin-top:8px;display:flex;gap:8px;flex-wrap:wrap'></div>";
+  const row = box.querySelector(".upd-btns");
+  buttons.forEach(b => {
+    const btn = document.createElement("button");
+    btn.textContent = b.label;
+    btn.style.cssText = "padding:7px 14px;border-radius:8px;font-weight:700;border:" + (b.primary ? "0;background:#fff;color:#1b3a6b" : "1px solid #fff;background:transparent;color:#fff");
+    btn.addEventListener("click", b.onClick);
+    row.appendChild(btn);
   });
+  document.body.appendChild(box);
+}
+function updChanges(j){
+  const items = Array.isArray(j.changes) ? j.changes.slice(0, 6).map(c => "<li>" + fesc(c) + "</li>").join("") : "";
+  return items ? "<ul style='margin:6px 0 4px 18px;padding:0'>" + items + "</ul>" : "";
+}
+function updDismiss(j){
+  lsSet("pct-dismissed-update", String(j.contentVersion));
+  const b = document.getElementById("updateNotice"); if (b) b.remove();
+}
+async function fetchAndroidCopy(j){
+  const url = new URL(j.androidPage || "android-index.html", UPDATE_URL).href;
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) return false;
+  const html = await r.text();
+  if (html.length < 200000 || html.indexOf('window.PCT_TARGET="android"') < 0 || html.indexOf('PCT_VERSION="' + j.version + ' ') < 0 || html.indexOf('const CONTENT_VERSION = "' + j.contentVersion + '"') < 0) return false;
+  return lsSet("pct-pending-html", html) && lsSet("pct-pending-version", String(j.version)) && lsSet("pct-pending-content", String(j.contentVersion));
+}
+function applyPending(){
+  const html = lsGet("pct-pending-html"), v = lsGet("pct-pending-version");
+  if (!html || !v) return false;
+  if (!lsSet("pct-stored-html", html) || !lsSet("pct-stored-version", v) || !lsSet("pct-applied-version", v)) return false;
+  lsDel("pct-pending-html"); lsDel("pct-pending-version"); lsDel("pct-pending-content");
+  return true;
+}
+function useBuiltIn(){ lsDel("pct-applied-version"); location.reload(); }
+function showAppliedNote(){
+  const v = lsGet("pct-applied-version");
+  if (!v || window.PCT_TARGET !== "android" || document.getElementById("appliedNote")) return;
+  const n = document.createElement("div");
+  n.id = "appliedNote";
+  n.style.cssText = "position:fixed;left:8px;right:8px;top:8px;z-index:9998;font-size:12px;background:#eef3fb;color:#1b3a6b;border-radius:10px;padding:6px 10px";
+  n.innerHTML = "Using downloaded content " + fesc(v) + ". <button id='useBuiltIn' style='margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #1b3a6b;background:#fff;color:#1b3a6b'>Use built-in version</button>";
+  document.body.appendChild(n);
+  document.getElementById("useBuiltIn").addEventListener("click", useBuiltIn);
 }
 async function checkContentUpdate(){
   try {
     if (!navigator.onLine) return;
-    if (window.PCT_TARGET !== "pwa" && window.PCT_TARGET !== "android") return;
+    const target = window.PCT_TARGET;
+    if (target !== "pwa" && target !== "android") return;
     const r = await fetch(UPDATE_URL, { cache: "no-store" });
     if (!r.ok) return;
     const j = await r.json();
-    if (!j || typeof j.contentVersion !== "string") return;
-    if (!(j.contentVersion > CONTENT_VERSION)) return;
-    let dismissed = null;
-    try { dismissed = localStorage.getItem("pct-dismissed-update"); } catch (e) {}
-    if (dismissed === j.contentVersion) return;
-    showUpdateNotice(j);
+    if (!j || typeof j.contentVersion !== "string" || !(j.contentVersion > CONTENT_VERSION)) return;
+    if (lsGet("pct-dismissed-update") === j.contentVersion) return;
+    if (target === "pwa") {
+      updBox("<b>Update available (" + fesc(j.contentVersion) + ")</b>" + updChanges(j) +
+        "<div style='margin-top:6px'>Tap Update now to load the new version. Your progress stays on this device.</div>",
+        [{ label: "Update now", primary: true, onClick: () => location.reload() },
+         { label: "Later", onClick: () => updDismiss(j) }]);
+      return;
+    }
+    if (lsGet("pct-pending-content") !== String(j.contentVersion)) {
+      const ok = await fetchAndroidCopy(j);
+      if (!ok) return;
+    }
+    updBox("<b>Update ready (" + fesc(j.contentVersion) + ")</b>" + updChanges(j) +
+      "<div style='margin-top:6px'>Tap Update now to use it. You can switch back to the built-in version at any time. Your progress stays on this device.</div>",
+      [{ label: "Update now", primary: true, onClick: () => { if (applyPending()) location.replace("index.html"); } },
+       { label: "Later", onClick: () => updDismiss(j) }]);
   } catch (e) { /* offline or unreachable: stay silent */ }
 }
-if (document.readyState === "complete") setTimeout(checkContentUpdate, 2500);
-else window.addEventListener("load", () => setTimeout(checkContentUpdate, 2500));
+function initUpdates(){ showAppliedNote(); setTimeout(checkContentUpdate, 2500); }
+if (document.readyState === "complete") initUpdates(); else window.addEventListener("load", initUpdates);
 window.DAILY = (function(){
 "use strict";
 const BANK = (typeof DAILY_BANK !== "undefined" ? DAILY_BANK : []).map(r => ({ id:r[0], path:r[1], q:r[2], correct:r[3], wrong:r[4], why:r[5] }));

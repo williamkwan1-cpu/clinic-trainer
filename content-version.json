@@ -1,5 +1,6 @@
 {
   "contentVersion": "2026-12-10",
-  "version": "1.9.5",
+  "version": "1.9.6",
+  "androidPage": "android-index.html",
   "changes": []
 }
