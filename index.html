@@ -3613,7 +3613,16 @@ if (STUDY_NOTES["mh"]) STUDY_NOTES["mh"].sections.push(...[{"h": "What's new (up
 /* ---- Content updates (v1.9.7). Checks one public file when online. Android downloads a new copy in the background
    and uses it only after you tap Update now; web reloads to the new version. Nothing about you is sent. ---- */
 const CONTENT_VERSION = "2026-12-10";
-const UPDATE_URL = "https://williamkwan1-cpu.github.io/clinic-trainer/content-version.json";
+const UPDATE_BASE = "https://williamkwan1-cpu.github.io/clinic-trainer/";
+function loadUpdateScript(name){
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = UPDATE_BASE + name + "?t=" + Date.now();
+    s.onload = () => { s.remove(); resolve(); };
+    s.onerror = () => { s.remove(); reject(new Error("load " + name)); };
+    document.head.appendChild(s);
+  });
+}
 function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v){ try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 function lsDel(k){ try { localStorage.removeItem(k); } catch (e) {} }
@@ -3643,10 +3652,10 @@ function updDismiss(j){
   const b = document.getElementById("updateNotice"); if (b) b.remove();
 }
 async function fetchAndroidCopy(j){
-  const url = new URL(j.androidPage || "android-index.html", UPDATE_URL).href;
-  const r = await fetch(url, { cache: "no-store" });
-  if (!r.ok) return false;
-  const html = await r.text();
+  window.PCT_ANDROID_HTML = undefined;
+  await loadUpdateScript("android-update.js");
+  const html = window.PCT_ANDROID_HTML; window.PCT_ANDROID_HTML = undefined;
+  if (typeof html !== "string") return false;
   if (html.length < 200000 || html.indexOf('window.PCT_TARGET="android"') < 0 || html.indexOf('PCT_VERSION="' + j.version + ' ') < 0 || html.indexOf('const CONTENT_VERSION = "' + j.contentVersion + '"') < 0) return false;
   return lsSet("pct-pending-html", html) && lsSet("pct-pending-version", String(j.version)) && lsSet("pct-pending-content", String(j.contentVersion));
 }
@@ -3675,9 +3684,9 @@ async function checkContentUpdate(manual){
     if (target !== "pwa" && target !== "android") { if (manual) updStatus("Updates are checked in the phone and web apps."); return; }
     if (!navigator.onLine) { if (manual) updStatus("You're offline. Connect and try again."); return; }
     if (manual) updStatus("Checking…");
-    const r = await fetch(UPDATE_URL, { cache: "no-store" });
-    if (!r.ok) { if (manual) updStatus("Couldn't reach the update server. Try again later."); return; }
-    const j = await r.json();
+    window.PCT_UPDATE = undefined;
+    await loadUpdateScript("content-version.js");
+    const j = window.PCT_UPDATE; window.PCT_UPDATE = undefined;
     if (!j || typeof j.contentVersion !== "string") { if (manual) updStatus("Couldn't read the update information."); return; }
     if (!(j.contentVersion > CONTENT_VERSION)) { if (manual) updStatus("You have the latest content (" + CONTENT_VERSION + ")."); return; }
     if (!manual && lsGet("pct-dismissed-update") === j.contentVersion) return;
