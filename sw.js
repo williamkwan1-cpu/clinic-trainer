@@ -1,4 +1,4 @@
-const VERSION = "pct-v1.9.7";
+const VERSION = "pct-v1.10.0";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "fonts/atkinson-hyperlegible-next-latin-400-normal.woff2", "fonts/atkinson-hyperlegible-next-latin-700-normal.woff2", "fonts/atkinson-hyperlegible-next-latin-800-normal.woff2", "fonts/atkinson-hyperlegible-next-latin-500-normal.woff2"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

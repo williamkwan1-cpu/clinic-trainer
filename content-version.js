@@ -1,1 +1,1 @@
-window.PCT_UPDATE = {"contentVersion": "2026-12-12", "version": "1.9.10", "androidPage": "android-index.html", "changes": ["One-press Update app button.", "Updates apply straight away."]};
+window.PCT_UPDATE = {"contentVersion": "2026-12-12-2", "version": "1.10.0", "androidPage": "android-index.html", "changes": ["Scan tab: take a photo or use the live camera, and the AI explains it in UK prescribing terms.", "Save scans to pathway notes; the AI key is kept only on this phone.", "One-press Update app button (unchanged)."]};

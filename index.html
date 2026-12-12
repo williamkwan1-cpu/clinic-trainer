@@ -4,6 +4,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1d5c3a">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prescriber Clinic Trainer</title>
@@ -68,7 +69,7 @@ main#main{padding-top:16px}
 
 /* ---- Bottom navigation ---- */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabbar-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.tabbar-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 .tab{background:none;border:0;display:grid;justify-items:center;gap:2px;padding:8px 4px 10px;min-height:var(--nav-h);color:var(--muted);font-size:.78rem;font-weight:700;position:relative}
 .tab svg{width:24px;height:24px}
 .tab[aria-current="page"]{color:var(--primary)}
@@ -316,11 +317,12 @@ footer{margin-top:28px;color:var(--muted);font-size:.85rem;max-width:70ch}
   <button class="tab" id="tab-today" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="10" r="1.8" fill="currentColor"/><circle cx="12" cy="10" r="1.8" fill="currentColor"/><circle cx="16" cy="10" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="14.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="14.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="16" cy="14.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Today</button>
   <button class="tab" id="tab-learn" data-tab="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6v13.5" stroke="currentColor" stroke-width="1.8"/></svg>Learn</button>
   <button class="tab" id="tab-practise" data-tab="practise"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 9l1.6 1.6L12.5 7.5M8 15.5l1.6 1.6 2.9-3.1M14.5 9.5H17M14.5 16H17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Practise</button>
+  <button class="tab" id="tab-scan" data-tab="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Scan</button>
   <button class="tab" id="tab-portfolio" data-tab="portfolio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 13.5l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Portfolio</button>
 </div></nav>
 
 <script>
-window.PCT_TARGET="pwa";window.PCT_VERSION="1.9.10 · content checked 10 Dec 2026";
+window.PCT_TARGET="pwa";window.PCT_VERSION="1.10.0 · content checked 10 Dec 2026";
 /* Storage layer. Keeps everything in memory and in this browser's storage; when the page runs inside
    Claude (artifact) it also syncs the signed-in viewer's own data to their private subtree
    (data/users/<id>/...) so progress and the portfolio follow them across devices. */
@@ -3615,7 +3617,7 @@ if (STUDY_NOTES["glp"]) STUDY_NOTES["glp"].sections.push(...[{"h": "What's new (
 if (STUDY_NOTES["mh"]) STUDY_NOTES["mh"].sections.push(...[{"h": "What's new (updated 10 Dec 2026)", "items": ["Vortioxetine (Brintellix) 5 mg parallel import (Class 2 recall, 24 November 2026): one batch was mislabelled as 10 mg. Check stock and do not use the recalled batch."]}]);
 /* ---- Content updates (v1.9.7). Checks one public file when online. Android downloads a new copy in the background
    and uses it only after you tap Update now; web reloads to the new version. Nothing about you is sent. ---- */
-const CONTENT_VERSION = "2026-12-10";
+const CONTENT_VERSION = "2026-12-12-2";
 const UPDATE_BASE = "https://williamkwan1-cpu.github.io/clinic-trainer/";
 function loadUpdateScript(name){
   return new Promise((resolve, reject) => {
@@ -3737,6 +3739,266 @@ function initUpdates(){
   setTimeout(() => checkContentUpdate(false), 2500);
 }
 if (document.readyState === "complete") initUpdates(); else window.addEventListener("load", initUpdates);
+/* ---- Scan (v1.10.0): live camera or photo, AI explanation in UK prescribing terms ----
+   The AI key is kept only on this phone (plain device storage, never in progress backups)
+   and is sent only to the provider the user chose. No patient-identifiable images. */
+window.SCAN = (function(){
+  const KEY_STORE = "pct-scan-key", PROV_STORE = "pct-scan-provider", PATH_STORE = "pct-scan-path";
+  const GEMINI_MODEL = "gemini-2.5-flash", CLAUDE_MODEL = "claude-haiku-4-5";
+  let stream = null, busyAI = false, shot = "", thumb = "", result = "", msg = "", consent = false;
+  const $s = id => document.getElementById(id);
+  const sesc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function lsGet(k){ try { return localStorage.getItem(k) || ""; } catch(e){ return ""; } }
+  function lsSet(k, v){ try { localStorage.setItem(k, v); return true; } catch(e){ return false; } }
+  function lsDel(k){ try { localStorage.removeItem(k); } catch(e){} }
+  const provider = () => lsGet(PROV_STORE) === "claude" ? "claude" : "gemini";
+  const PROMPT = [
+    "You are helping a UK community pharmacist (GPhC-registered independent prescriber) understand an image.",
+    "It may be a page from a guideline, a product label, a patient leaflet or a clinical reference.",
+    "Explain what it shows in plain English, in UK prescribing terms.",
+    "Use these headings: What this shows; Key points for UK prescribing; Check against (name the specific NICE guideline, BNF entry or SmPC to verify); Uncertainties.",
+    "Do not invent doses or thresholds you cannot read in the image. If a value is unclear or cut off, say so.",
+    "If the image contains patient-identifiable information (names, dates of birth, NHS numbers, addresses, prescriptions), say that it does and do not repeat any of it.",
+    "Keep it concise."
+  ].join(" ");
+
+  async function explainGemini(key, b64){
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_MODEL + ":generateContent", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "x-goog-api-key": key},
+      body: JSON.stringify({contents: [{role: "user", parts: [{text: PROMPT}, {inlineData: {mimeType: "image/jpeg", data: b64}}]}]})
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || ("Gemini error " + r.status));
+    const c = (j.candidates || [])[0];
+    const text = c && c.content && c.content.parts ? c.content.parts.map(p => p.text || "").join("") : "";
+    if (!text) throw new Error("No explanation came back. Try a clearer photo.");
+    return text;
+  }
+  async function explainClaude(key, b64){
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true"},
+      body: JSON.stringify({model: CLAUDE_MODEL, max_tokens: 900, messages: [{role: "user", content: [
+        {type: "image", source: {type: "base64", media_type: "image/jpeg", data: b64}},
+        {type: "text", text: PROMPT}
+      ]}]})
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || ("Claude error " + r.status));
+    const text = (j.content || []).filter(p => p.type === "text").map(p => p.text).join("\n");
+    if (!text) throw new Error("No explanation came back. Try a clearer photo.");
+    return text;
+  }
+
+  function drawScaled(src, w, h, maxSide, q){
+    const s = Math.min(1, maxSide / Math.max(w, h));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", q);
+  }
+  function fromVideo(v){
+    const w = v.videoWidth, h = v.videoHeight;
+    if (!w || !h) throw new Error("The camera has not started yet. Wait a moment and try again.");
+    return drawScaled(v, w, h, 1024, 0.82);
+  }
+  function fromImageUrl(url, maxSide, q){
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => { try { resolve(drawScaled(img, img.naturalWidth, img.naturalHeight, maxSide, q)); } catch(e){ reject(e); } };
+      img.onerror = () => reject(new Error("That picture could not be opened."));
+      img.src = url;
+    });
+  }
+  function fileToUrl(file){
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result);
+      fr.onerror = () => reject(new Error("That file could not be read."));
+      fr.readAsDataURL(file);
+    });
+  }
+
+  async function startCamera(){
+    if (stream) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("This browser has no live camera. Use Choose photo instead.");
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false});
+  }
+  function stop(){ if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
+
+  function pathId(ctx){
+    const saved = lsGet(PATH_STORE);
+    if (saved && ctx.PATHS.some(p => p.id === saved && p.id !== "all")) return saved;
+    const cur = ctx.state.path;
+    if (cur && cur !== "all") return cur;
+    const first = ctx.PATHS.find(p => p.id !== "all");
+    return first ? first.id : "";
+  }
+  function savedItems(ctx, pid){
+    const v = ctx.store.get("notes:scan-" + pid, []);
+    return Array.isArray(v) ? v : [];
+  }
+
+  async function explain(ctx, rerender, dataUrl){
+    const key = lsGet(KEY_STORE);
+    if (!key) { msg = "Add your AI key first (see AI key and provider below)."; return rerender(); }
+    if (!consent) { msg = "Tick the box confirming the picture has no patient details first."; return rerender(); }
+    busyAI = true; msg = "Reading the picture…"; shot = dataUrl; result = "";
+    rerender();
+    try {
+      thumb = await fromImageUrl(dataUrl, 360, 0.55);
+      const b64 = dataUrl.split(",")[1];
+      result = provider() === "claude" ? await explainClaude(key, b64) : await explainGemini(key, b64);
+      msg = "Done. Check it against the source before you rely on it.";
+    } catch (e) {
+      result = ""; msg = "Couldn't get an explanation: " + e.message;
+    } finally { busyAI = false; }
+    rerender();
+  }
+
+  function render(ctx){
+    const pid = pathId(ctx);
+    const pathOpts = ctx.PATHS.filter(p => p.id !== "all").map(p =>
+      `<option value="${sesc(p.id)}"${p.id === pid ? " selected" : ""}>${sesc(p.name)}</option>`).join("");
+    const items = pid ? savedItems(ctx, pid) : [];
+    const hasKey = !!lsGet(KEY_STORE);
+    const prov = provider();
+    const list = items.length ? items.map(it => `
+        <article class="scan-note">
+          <div class="scan-note-top">${it.thumb ? `<img src="${sesc(it.thumb)}" alt="Saved picture">` : ""}
+            <div><strong>${sesc(it.date)}</strong><p class="hint">AI-generated. Verify before use.</p></div></div>
+          <pre class="scan-text">${sesc(it.text)}</pre>
+          <button class="btn" type="button" data-del="${sesc(it.id)}">Delete</button>
+        </article>`).join("") : `<p class="hint">No saved scans for this pathway yet.</p>`;
+    return `
+    <section class="scan" aria-label="Scan">
+      <h2 class="scan-h">Scan</h2>
+      <p class="hint">Point the camera at a guideline page, label or leaflet, or choose a photo. The AI explains it in UK prescribing terms.
+        <strong>Never photograph patient details, names, NHS numbers or prescriptions.</strong></p>
+
+      <div class="scan-view">
+        ${shot ? `<img id="scanShot" src="${sesc(shot)}" alt="Captured picture">` : `<video id="scanVid" playsinline muted autoplay></video>`}
+      </div>
+      <div class="scan-row">
+        <button class="btn primary" type="button" id="scanCap"${busyAI ? " disabled" : ""}>${shot ? "Scan again" : "Capture and explain"}</button>
+        <button class="btn" type="button" id="scanLive">${shot ? "Back to camera" : "Restart camera"}</button>
+        <button class="btn" type="button" id="scanPhoto">Choose photo</button>
+      </div>
+      <input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
+      <label class="scan-consent"><input type="checkbox" id="scanConsent"${consent ? " checked" : ""}> This picture has no patient details.</label>
+      <p id="scanMsg" class="hint" role="status">${sesc(msg)}</p>
+
+      ${result ? `
+      <div class="scan-result">
+        <p class="scan-label">AI-generated explanation. Check it against NICE, the BNF or the SmPC before acting on it.</p>
+        <pre class="scan-text">${sesc(result)}</pre>
+        <div class="scan-row">
+          <label>Save to pathway <select id="scanPath">${pathOpts}</select></label>
+          <button class="btn primary" type="button" id="scanSave">Save to pathway notes</button>
+        </div>
+        <p class="hint">The text and a small picture are saved in your pathway notes and included in backups.</p>
+      </div>` : ""}
+
+      <details class="scan-key" id="scanKeyBox"${hasKey ? "" : " open"}>
+        <summary>AI key and provider</summary>
+        <p class="hint">Use a free Gemini key by default, or a paid Claude key. Paste it here. It is stored only on this phone, is never included in backups, and is sent only to the provider you pick.</p>
+        <fieldset class="scan-prov"><legend>Provider</legend>
+          <label><input type="radio" name="scanProv" value="gemini"${prov === "gemini" ? " checked" : ""}> Gemini (free key)</label>
+          <label><input type="radio" name="scanProv" value="claude"${prov === "claude" ? " checked" : ""}> Claude (paid key)</label>
+        </fieldset>
+        <div class="scan-row">
+          <input type="password" id="scanKey" autocomplete="off" spellcheck="false" placeholder="${hasKey ? "Key saved on this phone" : "Paste your key"}">
+          <button class="btn primary" type="button" id="scanKeySave">Save key</button>
+          <button class="btn" type="button" id="scanKeyDel"${hasKey ? "" : " disabled"}>Remove key</button>
+        </div>
+      </details>
+
+      <h3 class="scan-h2">Saved scans for ${sesc((ctx.PATHS.find(p => p.id === pid) || {}).name || "this pathway")}</h3>
+      <div class="scan-list">${list}</div>
+    </section>`;
+  }
+
+  function wire(ctx, rerender){
+    const bind = (id, fn) => { const el = $s(id); if (el) el.onclick = fn; };
+    const vid = $s("scanVid");
+    if (vid) {
+      startCamera().then(() => {
+        const v = $s("scanVid"); if (v && stream) { v.srcObject = stream; v.play().catch(() => {}); }
+      }).catch(e => { msg = e.message; const m = $s("scanMsg"); if (m) m.textContent = msg; });
+      if (stream) { vid.srcObject = stream; vid.play().catch(() => {}); }
+    }
+    const cons = $s("scanConsent"); if (cons) cons.onchange = e => { consent = e.target.checked; };
+    bind("scanCap", () => {
+      const v = $s("scanVid");
+      if (!v) return;
+      let url;
+      try { url = fromVideo(v); } catch (e) { msg = e.message; return rerender(); }
+      explain(ctx, rerender, url);
+    });
+    bind("scanLive", () => { shot = ""; result = ""; msg = ""; rerender(); });
+    bind("scanPhoto", () => { const f = $s("scanFile"); if (f) f.click(); });
+    const file = $s("scanFile");
+    if (file) file.onchange = async e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      try { const url = await fileToUrl(f); const small = await fromImageUrl(url, 1024, 0.82); explain(ctx, rerender, small); }
+      catch (err) { msg = err.message; rerender(); }
+      file.value = "";
+    };
+    bind("scanSave", () => {
+      const sel = $s("scanPath"); const target = sel ? sel.value : pathId(ctx);
+      if (!target || !result) return;
+      const list = savedItems(ctx, target);
+      list.unshift({id: Date.now().toString(36), date: new Date().toISOString().slice(0, 10), text: result, thumb: thumb});
+      try {
+        ctx.store.set("notes:scan-" + target, list.slice(0, 30));
+        lsSet(PATH_STORE, target);
+        msg = "Saved to pathway notes.";
+      } catch (e) { msg = "Couldn't save. Storage may be full."; }
+      rerender();
+    });
+    document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+      const pid = pathId(ctx);
+      const list = savedItems(ctx, pid).filter(it => it.id !== b.dataset.del);
+      ctx.store.set("notes:scan-" + pid, list);
+      rerender();
+    });
+    document.querySelectorAll("input[name=scanProv]").forEach(r => r.onchange = () => { lsSet(PROV_STORE, r.value); });
+    bind("scanKeySave", () => {
+      const k = ($s("scanKey") || {}).value || "";
+      if (k.trim().length < 12) { msg = "That does not look like a key. Paste the whole key."; return rerender(); }
+      if (lsSet(KEY_STORE, k.trim())) { msg = "Key saved on this phone."; } else { msg = "Couldn't save the key on this phone."; }
+      rerender();
+    });
+    bind("scanKeyDel", () => { lsDel(KEY_STORE); msg = "Key removed from this phone."; rerender(); });
+    const sel = $s("scanPath"); if (sel) sel.onchange = () => lsSet(PATH_STORE, sel.value);
+  }
+
+  // Styles, injected once. Uses the page's own colour tokens.
+  try {
+    const st = document.createElement("style");
+    st.textContent = `
+      .scan{display:grid;gap:12px}
+      .scan-h{margin:8px 0 0;font-size:1.25rem}.scan-h2{margin:14px 0 0;font-size:1.05rem}
+      .scan-view{background:#000;border-radius:16px;overflow:hidden;aspect-ratio:3/4;max-height:62vh;display:grid;place-items:center}
+      .scan-view video,.scan-view img{width:100%;height:100%;object-fit:contain}
+      .scan-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+      .scan-row input[type=password]{flex:1 1 180px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;font:inherit}
+      .scan-consent{display:flex;gap:8px;align-items:center;font-size:.92rem}
+      .scan-result,.scan-note,.scan-key{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface)}
+      .scan-label{font-weight:700;font-size:.85rem;margin:0 0 6px;color:var(--muted)}
+      .scan-text{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:.92rem;line-height:1.5;margin:6px 0;background:none;border:0;padding:0}
+      .scan-note-top{display:flex;gap:10px;align-items:center}
+      .scan-note-top img{width:64px;height:84px;object-fit:cover;border-radius:8px}
+      .scan-prov{border:0;padding:0;display:flex;flex-wrap:wrap;gap:12px;margin:8px 0}
+      .scan-list{display:grid;gap:10px}
+    `;
+    document.head.appendChild(st);
+  } catch (e) {}
+
+  return {render, wire, stop};
+})();
+
 window.DAILY = (function(){
 "use strict";
 const BANK = (typeof DAILY_BANK !== "undefined" ? DAILY_BANK : []).map(r => ({ id:r[0], path:r[1], q:r[2], correct:r[3], wrong:r[4], why:r[5] }));
@@ -4611,8 +4873,8 @@ const PATHS = [
   {id:"all",name:"All"},{id:"minor",name:"Minor illness"},{id:"htn",name:"Hypertension clinic"},
   {id:"hf",name:"Heart failure"},{id:"chd",name:"CHD"},{id:"adhd",name:"ADHD"},
   {id:"mh",name:"Mental health"},{id:"wm",name:"Weight management"},{id:"glp",name:"GLP-1 prescribing"},{id:"hrd",name:"High-risk drugs"},{id:"dm",name:"Type 2 diabetes"},{id:"as",name:"Asthma"}];
-const MODES = [{id:"daily",name:"Daily 10"},{id:"playbook",name:"Playbook"},{id:"notes",name:"Notes"},{id:"guides",name:"Guidelines"},{id:"study",name:"Study"},{id:"viva",name:"Viva"},{id:"exam",name:"Exam"},{id:"portfolio",name:"Evidence"},{id:"rps",name:"RPS map"}].filter(m=>(m.id!=="daily"||window.DAILY)&&(m.id!=="notes"||window.DAILY)&&(m.id!=="guides"||window.GUIDES)&&(m.id!=="portfolio"||window.PORTFOLIO));
-const TABS = [{id:"today",modes:["daily"]},{id:"learn",modes:["playbook","notes","guides"]},{id:"practise",modes:["study","viva","exam"]},{id:"portfolio",modes:["portfolio","rps"]}];
+const MODES = [{id:"scan",name:"Scan"},{id:"daily",name:"Daily 10"},{id:"playbook",name:"Playbook"},{id:"notes",name:"Notes"},{id:"guides",name:"Guidelines"},{id:"study",name:"Study"},{id:"viva",name:"Viva"},{id:"exam",name:"Exam"},{id:"portfolio",name:"Evidence"},{id:"rps",name:"RPS map"}].filter(m=>(m.id!=="scan"||window.SCAN)&&(m.id!=="daily"||window.DAILY)&&(m.id!=="notes"||window.DAILY)&&(m.id!=="guides"||window.GUIDES)&&(m.id!=="portfolio"||window.PORTFOLIO));
+const TABS = [{id:"today",modes:["daily"]},{id:"learn",modes:["playbook","notes","guides"]},{id:"practise",modes:["study","viva","exam"]},{id:"scan",modes:["scan"]},{id:"portfolio",modes:["portfolio","rps"]}];
 const tabOf = m => (TABS.find(t=>t.modes.includes(m))||TABS[1]).id;
 const lastMode = {};
 const RPS = {1:"Assess the patient",2:"Identify evidence-based treatment options",3:"Present options and reach a shared decision",4:"Prescribe",5:"Provide information",6:"Monitor and review",7:"Prescribe safely",8:"Prescribe professionally",9:"Improve prescribing practice",10:"Prescribe as part of a team"};
@@ -4643,7 +4905,7 @@ function filtered(){
   return ALL.filter(c => (state.path==="all" || c.path===state.path) && (state.topic==="all" || c.topic===state.topic) && (!state.red || c.red));
 }
 
-function setMode(m){ if (window.DAILY && (m==="daily"||m==="notes")) window.DAILY.reset(); state.mode=m; state.idx=0; state.picked=null; state.exam=null; lastMode[tabOf(m)]=m; store.set("mode",m); render(); window.scrollTo({top:0}); }
+function setMode(m){ if (window.SCAN && m!=="scan") window.SCAN.stop(); if (window.DAILY && (m==="daily"||m==="notes")) window.DAILY.reset(); state.mode=m; state.idx=0; state.picked=null; state.exam=null; lastMode[tabOf(m)]=m; store.set("mode",m); render(); window.scrollTo({top:0}); }
 function setPath(id){ state.path=id; state.topic="all"; state.idx=0; state.picked=null; state.exam=null; store.set("path",id); render(); window.scrollTo({top:0}); }
 function buildBar(){
   document.querySelectorAll("#tabRow .tab").forEach(t=>t.onclick=()=>{ const tab=TABS.find(x=>x.id===t.dataset.tab); const m = lastMode[tab.id] || tab.modes.find(x=>MODES.some(y=>y.id===x)); if (tab.id===tabOf(state.mode) && m===state.mode && tab.id!=="today") { window.scrollTo({top:0}); return; } setMode(m); });
@@ -4817,6 +5079,7 @@ function render(){
   else if(m==="notes" && window.DAILY){ const ctx={ALL,RPS,PATHS,store,state,setPath}; main.innerHTML = window.DAILY.renderNotes(ctx); window.DAILY.wire(ctx, render); }
   else if(m==="daily" && window.DAILY){ const ctx={ALL,RPS,PATHS,store,state}; main.innerHTML = window.DAILY.render(ctx); window.DAILY.wire(ctx, render); }
   else if(m==="guides" && window.GUIDES){ const ctx={ALL,RPS,PATHS,store,state,goTo}; main.innerHTML = window.GUIDES.render(ctx); window.GUIDES.wire(ctx, render); }
+  else if(m==="scan" && window.SCAN){ const ctx={ALL,RPS,PATHS,store,state}; main.innerHTML = window.SCAN.render(ctx); window.SCAN.wire(ctx, render); }
   else if(m==="portfolio" && window.PORTFOLIO){ const ctx={ALL,RPS,PATHS,store,state}; main.innerHTML = window.PORTFOLIO.render(ctx); window.PORTFOLIO.wire(ctx, render); }
   else { main.innerHTML = renderRPS(); wireRPS(); }
 }
