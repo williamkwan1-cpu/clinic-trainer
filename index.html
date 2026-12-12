@@ -296,7 +296,7 @@ footer{margin-top:28px;color:var(--muted);font-size:.85rem;max-width:70ch}
 
 <section class="app" aria-labelledby="appHead">
   <h2 id="appHead">Your data</h2>
-  <p><button class="btn" id="checkUpd" type="button">Check for updates</button> <span id="updStatus" class="hint" role="status"></span></p>
+  <p><button class="btn" id="checkUpd" type="button">Update app</button> <span id="updStatus" class="hint" role="status"></span></p>
   <p class="hint">Version <span id="appVersion"></span>. Works offline. Everything you enter is stored on this phone only.</p>
   <div class="row">
     <button class="btn" id="exportBtn">Back up progress</button>
@@ -317,7 +317,7 @@ footer{margin-top:28px;color:var(--muted);font-size:.85rem;max-width:70ch}
 </div></nav>
 
 <script>
-window.PCT_TARGET="pwa";window.PCT_VERSION="1.9.9 · content checked 10 Dec 2026";
+window.PCT_TARGET="pwa";window.PCT_VERSION="1.9.10 · content checked 10 Dec 2026";
 /* Storage layer. Keeps everything in memory and in this browser's storage; when the page runs inside
    Claude (artifact) it also syncs the signed-in viewer's own data to their private subtree
    (data/users/<id>/...) so progress and the portfolio follow them across devices. */
@@ -3707,6 +3707,7 @@ async function checkContentUpdate(manual){
     if (!manual && lsGet("pct-dismissed-update") === j.contentVersion) return;
     if (manual) updStatus("Update " + j.contentVersion + " is available.");
     if (target === "pwa") {
+      if (manual) { updStatus("Updating to " + j.contentVersion + "…"); setTimeout(() => location.reload(), 700); return; }
       updBox("<b>Update available (" + fesc(j.contentVersion) + ")</b>" + updChanges(j) +
         "<div style='margin-top:6px'>Tap Update now to load the new version. Your progress stays on this device.</div>",
         [{ label: "Update now", primary: true, onClick: () => location.reload() },
@@ -3718,7 +3719,7 @@ async function checkContentUpdate(manual){
       const ok = await fetchAndroidCopy(j);
       if (!ok) { if (manual) updStatus("The update couldn't be downloaded. Try again later."); return; }
     }
-    if (manual) updStatus("Update " + j.contentVersion + " is ready.");
+    if (manual) { updStatus("Updating to " + j.contentVersion + "…"); if (applyPending()) { setTimeout(() => location.replace("index.html"), 700); } return; }
     updBox("<b>Update ready (" + fesc(j.contentVersion) + ")</b>" + updChanges(j) +
       "<div style='margin-top:6px'>Tap Update now to use it. You can switch back to the built-in version at any time. Your progress stays on this device.</div>",
       [{ label: "Update now", primary: true, onClick: () => { if (applyPending()) location.replace("index.html"); } },
