@@ -317,7 +317,7 @@ footer{margin-top:28px;color:var(--muted);font-size:.85rem;max-width:70ch}
 </div></nav>
 
 <script>
-window.PCT_TARGET="pwa";window.PCT_VERSION="1.9.8 · content checked 10 Dec 2026";
+window.PCT_TARGET="pwa";window.PCT_VERSION="1.9.9 · content checked 10 Dec 2026";
 /* Storage layer. Keeps everything in memory and in this browser's storage; when the page runs inside
    Claude (artifact) it also syncs the signed-in viewer's own data to their private subtree
    (data/users/<id>/...) so progress and the portfolio follow them across devices. */
@@ -3677,6 +3677,21 @@ function showAppliedNote(){
   document.body.appendChild(n);
   document.getElementById("useBuiltIn").addEventListener("click", useBuiltIn);
 }
+const PAGES_URL = "https://williamkwan1-cpu.github.io/clinic-trainer/";
+// Built-in copy only: offer to open the online version, so the app can update itself from here on.
+function showMoveNote(){
+  if (window.PCT_TARGET !== "android" || location.protocol !== "file:" || document.getElementById("moveNote")) return;
+  if (lsGet("pct-move-dismissed") === "1") return;
+  const n = document.createElement("div");
+  n.id = "moveNote";
+  n.style.cssText = "position:fixed;left:8px;right:8px;top:8px;z-index:9998;font-size:13px;background:#1b3a6b;color:#fff;border-radius:12px;padding:10px 12px;line-height:1.4";
+  n.innerHTML = "<b>Updates from inside the app:</b> open the online version to update here from now on. Back up your progress first (Your data → Back up progress), then open it and restore it there. " +
+    "<div style='margin-top:8px;display:flex;gap:8px;flex-wrap:wrap'><button id='moveGo' style='padding:6px 12px;border-radius:8px;border:0;background:#fff;color:#1b3a6b;font-weight:700'>Open online version</button>" +
+    "<button id='moveLater' style='padding:6px 12px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff'>Not now</button></div>";
+  document.body.appendChild(n);
+  document.getElementById("moveGo").addEventListener("click", () => { location.href = PAGES_URL; });
+  document.getElementById("moveLater").addEventListener("click", () => { lsSet("pct-move-dismissed", "1"); n.remove(); });
+}
 // manual = true when the person taps Check for updates: always reports a result and ignores "Later".
 async function checkContentUpdate(manual){
   try {
@@ -3712,6 +3727,7 @@ async function checkContentUpdate(manual){
 }
 function initUpdates(){
   showAppliedNote();
+  showMoveNote();
   const btn = document.getElementById("checkUpd");
   if (btn) btn.addEventListener("click", () => checkContentUpdate(true));
   setTimeout(() => checkContentUpdate(false), 2500);
